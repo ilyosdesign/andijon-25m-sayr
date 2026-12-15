@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ANDIJON 25M · 3D Jonli Sayr (1:1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-glass: rgba(9, 14, 24, 0.64);
+      --border-glass: rgba(255, 255, 255, 0.14);
+      --accent-cyan: #38bdf8;
+      --accent-gold: #f5c16c;
+      --text-main: #f8fafc;
+      --text-sub: #a8bbd3;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070b13; color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      user-select: none; touch-action: none;
+    }
+    #canvas-wrap { position: fixed; inset: 0; z-index: 1; cursor: grab; }
+    #canvas-wrap:active { cursor: grabbing; }
+
+    /* Subtle cinematic vignette */
+    .vignette {
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(4, 8, 16, 0.42) 100%);
+    }
+
+    /* Luxury Exhibition Loader */
+    #loader {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 40%, #142642 0%, #060a12 100%);
+      transition: opacity 0.55s cubic-bezier(.22,1,.36,1), visibility 0.55s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .ld-badge {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase;
+      color: var(--accent-gold); margin-bottom: 10px;
+      padding: 5px 12px; border-radius: 99px;
+      background: rgba(245, 193, 108, 0.10); border: 1px solid rgba(245, 193, 108, 0.28);
+    }
+    .ld-title {
+      font-size: 36px; font-weight: 800; letter-spacing: 0.18em; margin-bottom: 8px;
+      background: linear-gradient(135deg, #ffffff 30%, #7dd3fc 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .ld-sub { font-size: 13px; color: var(--text-sub); margin-bottom: 22px; font-weight: 500; }
+    .ld-bar {
+      width: 300px; height: 4px; border-radius: 99px;
+      background: rgba(255,255,255,0.10); overflow: hidden;
+    }
+    .ld-fill {
+      width: 6%; height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, #38bdf8, #f5c16c);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+      transition: width 0.22s ease;
+    }
+
+    .glass {
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px) saturate(135%);
+      -webkit-backdrop-filter: blur(18px) saturate(135%);
+      border: 1px solid var(--border-glass);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Top-Left Monument Identity & Live Elevation */
+    .hud-tl {
+      position: fixed; top: 16px; left: 16px; z-index: 20;
+      padding: 12px 16px; border-radius: 16px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .hud-tl-row { display: flex; align-items: center; gap: 10px; }
+    .hud-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 10px var(--accent-cyan);
+    }
+    .hud-tl h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.12em; }
+    .hud-tl h1 span { color: var(--accent-cyan); }
+    .hud-tl p { font-size: 11px; color: var(--text-sub); letter-spacing: 0.02em; }
+    .hud-meta {
+      display: flex; gap: 10px; margin-top: 3px;
+      font-size: 10.5px; font-weight: 600; color: #dbeafe;
+    }
+    .hud-meta span {
+      padding: 2px 8px; border-radius: 99px;
+      background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.09);
+    }
+
+    /* Top-Right Action Pills */
+    .hud-tr {
+      position: fixed; top: 16px; right: 16px; z-index: 20;
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .btn {
+      appearance: none; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(11, 18, 30, 0.72); color: #eef4fc;
+      padding: 9px 15px; border-radius: 12px; font-size: 12px; font-weight: 600;
+      letter-spacing: 0.01em; cursor: pointer;
+      transition: all 0.2s cubic-bezier(.22,1,.36,1);
+      backdrop-filter: blur(14px);
+    }
+    .btn:hover {
+      background: rgba(28, 42, 66, 0.88);
+      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-1px);
+    }
+    .btn.active {
+      background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+      color: #04101c; font-weight: 700; border-color: transparent;
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.35);
+    }
+    .btn.gold.active {
+      background: linear-gradient(135deg, #fcd34d 0%, #d97706 100%);
+      color: #0b111b; font-weight: 700; border-color: transparent;
+      box-shadow: 0 6px 18px rgba(245, 193, 108, 0.35);
+    }
+
+    /* Bottom Architectural Dock */
+    .hud-bottom {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px;
+      max-width: 94vw;
+    }
+    .dock {
+      display: flex; gap: 6px; padding: 6px; border-radius: 16px;
+      flex-wrap: wrap; justify-content: center;
+    }
+    .dock .btn { padding: 8px 14px; border-radius: 11px; }
+    .hint {
+      font-size: 11px; font-weight: 500; color: rgba(226, 236, 248, 0.82);
+      background: rgba(7, 12, 22, 0.58); padding: 4px 12px; border-radius: 99px;
+      border: 1px solid rgba(255,255,255,0.08); pointer-events: none;
+    }
+
+    /* Sleek Virtual Thumb Joystick */
+    #joy-zone {
+      position: fixed; bottom: 88px; left: 22px; z-index: 25;
+      width: 102px; height: 102px; border-radius: 50%;
+      background: rgba(11, 18, 30, 0.44);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+    #joy-knob {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #bae6fd, #0284c7);
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.55);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+    @media (min-width: 900px) {
+      #joy-zone { opacity: 0.72; width: 86px; height: 86px; bottom: 24px; left: 24px; }
+      #joy-knob { width: 34px; height: 34px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loader">
+    <div class="ld-badge">XONOBOD · 1:1 REAL TOG' RELYEFI</div>
+    <div class="ld-title">ANDIJON 25M</div>
+    <div class="ld-sub" id="ld-text">Fotorealistik 3D Sayr yuklanmoqda...</div>
+    <div class="ld-bar"><div class="ld-fill" id="ld-fill"></div></div>
+  </div>
+
+  <div id="canvas-wrap"></div>
+  <div class="vignette"></div>
+
+  <div class="hud-tl glass">
+    <div class="hud-tl-row">
+      <div class="hud-dot"></div>
+      <h1>ANDIJON <span>25M</span></h1>
+    </div>
+    <p>25 m × 80 m · 70 m Zina Yo'lagi · Xonobod Real DEM</p>
+    <div class="hud-meta">
+      <span id="meta-alt">Balandlik: +18.0 m</span>
+      <span>Ko'z: 1.75 m</span>
+    </div>
+  </div>
+
+  <div class="hud-tr">
+    <button class="btn active" id="btn-walk">🚶 Avto-Sayr</button>
+    <button class="btn gold" id="btn-night">🌙 Tun (RGB)</button>
+  </div>
+
+  <div id="joy-zone" title="Yurish uchun suring (yoki W A S D)">
+    <div id="joy-knob"></div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="hint" id="hint-txt">Yurish: W A S D yoki chap joystik · Qarash: ekranni suring</div>
+    <div class="dock glass">
+      <button class="btn active" data-spot="letters">1. Harflar (1.75 m)</button>
+      <button class="btn" data-spot="stairs">2. 70 m Yo'lak</button>
+      <button class="btn" data-spot="road">3. Chiroqli Yo'l</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+    const wrap = document.getElementById('canvas-wrap');
+    const loaderEl = document.getElementById('loader');
+    const ldText = document.getElementById('ld-text');
+    const ldFill = document.getElementById('ld-fill');
+    const metaAlt = document.getElementById('meta-alt');
+
+    // Native Hardware MSAA + Logarithmic Depth Buffer = ZERO jagged edges, ZERO Z-fighting flicker!
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      logarithmicDepthBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.0));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xc9bda9, 0.00105);
+
+    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.35, 1400);
+
+    const sun = new THREE.DirectionalLight(0xffe2be, 3.10);
+    sun.position.set(-85, 72, 74);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 10; sun.shadow.camera.far = 300;
+    const sc = 96;
+    sun.shadow.camera.left = -sc; sun.shadow.camera.right = sc;
+    sun.shadow.camera.top = sc; sun.shadow.camera.bottom = -sc;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.05;
+    scene.add(sun);
+
+    const hemi = new THREE.HemisphereLight(0xd8e8fa, 0x625343, 0.78);
+    scene.add(hemi);
+
+    const signGlowLight = new THREE.PointLight(0x00e5ff, 0.0, 110, 1.15);
+    signGlowLight.position.set(0, 29, -30);
+    scene.add(signGlowLight);
+
+    // HDRI Environment Maps
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const rgbe = new RGBELoader();
+    const envs = { day: null, night: null };
+    const bgs = { day: null, night: null };
+    let isNight = false;
+
+    function loadHDR(key, path) {
+      if (envs[key]) return;
+      rgbe.load(path, (tex) => {
+        tex.mapping = THREE.EquirectangularReflectionMapping;
+        envs[key] = pmrem.fromEquirectangular(tex).texture;
+        bgs[key] = tex;
+        applyLighting();
+      });
+    }
+    loadHDR('day', 'hdris/belfast_sunset_puresky_2k.hdr');
+
+    // =========================================================================
+    // EXACT REAL-DEM HEIGHTMAP SYNC (Loads sayr_heightmap.json from Blender!)
+    // Three.js (x, y_up, z) = Blender (x, z_up, -y_north) => by = -z
+    // =========================================================================
+    const ROAD_BY = -45.0, WALK_START_BY = -35.0, WALK_END_BY = 35.0, TERRACE_Y = 18.0;
+    let realHM = null;
+    fetch('sayr_heightmap.json?v=s11')
+      .then(r => r.json())
+      .then(d => { realHM = d; })
+      .catch(() => {});
+
+    function walkwayXAt(by) {
+      const t = Math.max(0, Math.min(1, (by - WALK_START_BY) / (WALK_END_BY - WALK_START_BY)));
+      return Math.sin(t * Math.PI * 2.0) * 3.2;
+    }
+    function walkwayYAt(by) {
+      const t = Math.max(0, Math.min(1, (by - WALK_START_BY) / (WALK_END_BY - WALK_START_BY)));
+      return 0.22 + (TERRACE_Y - 0.22) * t;
+    }
+    function sampleRealHM(x, by) {
+      if (!realHM) return null;
+      const fx = (x - realHM.x_min) / (realHM.x_max - realHM.x_min) * (realHM.nx - 1);
+      const fy = (by - realHM.y_min) / (realHM.y_max - realHM.y_min) * (realHM.ny - 1);
+      const cx = Math.max(0, Math.min(realHM.nx - 1.001, fx));
+      const cy = Math.max(0, Math.min(realHM.ny - 1.001, fy));
+      const i0 = Math.floor(cx), j0 = Math.floor(cy);
+      const dx = cx - i0, dy = cy - j0;
+      const nx = realHM.nx, z = realHM.z;
+      return (
+        z[j0 * nx + i0] * (1 - dx) * (1 - dy) +
+        z[j0 * nx + i0 + 1] * dx * (1 - dy) +
+        z[(j0 + 1) * nx + i0] * (1 - dx) * dy +
+        z[(j0 + 1) * nx + i0 + 1] * dx * dy
+      );
+    }
+    function getGroundY(x, z) {
+      const by = -z;
+      if (Math.abs(x) <= 47.0 && by >= 34.5 && by <= 51.5) return TERRACE_Y;
+      if (by >= WALK_START_BY && by <= WALK_END_BY && Math.abs(x - walkwayXAt(by)) <= 1.65) {
+        return walkwayYAt(by);
+      }
+      if (Math.abs(by - ROAD_BY) <= 11.2) return Math.abs(by - ROAD_BY) > 6.2 ? 0.22 : 0.12;
+      const hmY = sampleRealHM(x, by);
+      if (hmY !== null) return hmY;
+      return by <= -34.0 ? 0.0 : Math.max(0, ((by + 34.0) / 69.0) * 17.4);
+    }
+
+    // =========================================================================
+    // FIRST-PERSON 1.75m WALKING ENGINE
+    // =========================================================================
+    const EYE_H = 1.75;
+    const player = { x: -35.5, z: -36.0, yaw: -1.12, pitch: 0.20, bobPhase: 0 };
+    let autoWalk = true;
+    let autoT = 0.0;
+
+    const SPOTS = {
+      letters: { x: -35.5, z: -36.0, yaw: -1.12, pitch: 0.20 },
+      stairs:  { x: walkwayXAt(-4.0), z: 4.0, yaw: 0.0, pitch: 0.24 },
+      road:    { x: -24.0, z: 54.8, yaw: -0.26, pitch: 0.21 },
+    };
+
+    function jumpToSpot(key) {
+      const s = SPOTS[key];
+      if (!s) return;
+      autoWalk = false;
+      btnWalk.classList.remove('active');
+      player.x = s.x; player.z = s.z;
+      player.yaw = s.yaw; player.pitch = s.pitch;
+      document.querySelectorAll('[data-spot]').forEach(b => b.classList.toggle('active', b.dataset.spot === key));
+    }
+
+    const autoWaypoints = [
+      { x: -26, z: -36.8, lookX: -12, lookY: 29, lookZ: -44.5 },
+      { x: -6,  z: -36.2, lookX:   6, lookY: 30, lookZ: -44.5 },
+      { x:  0,  z: -35.0, lookX:   0, lookY: 16, lookZ: -10.0 },
+      { x: walkwayXAt(18),  z: -18.0, lookX: walkwayXAt(0),   lookY: 9,  lookZ: 10.0 },
+      { x: walkwayXAt(0),   z:   0.0, lookX: walkwayXAt(-20), lookY: 4,  lookZ: 30.0 },
+      { x: walkwayXAt(-22), z:  22.0, lookX: 0, lookY: 4, lookZ: 45.0 },
+      { x:  0,  z:  35.4, lookX: 28, lookY: 3, lookZ: 45.0 },
+      { x: 14,  z:  35.4, lookX:  0, lookY: 28, lookZ: -44.5 },
+      { x: -16, z:  54.6, lookX: -4, lookY: 28, lookZ: -44.5 },
+    ];
+
+    // Controls: WASD + Arrows + Pointer Look + Virtual Joystick
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) {
+        autoWalk = false; btnWalk.classList.remove('active');
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let lookDrag = false, lookId = null, lastX = 0, lastY = 0;
+    wrap.addEventListener('pointerdown', (e) => {
+      lookDrag = true; lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+      autoWalk = false; btnWalk.classList.remove('active');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!lookDrag || e.pointerId !== lookId) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      player.yaw -= dx * 0.0042;
+      player.pitch = Math.max(-0.55, Math.min(1.05, player.pitch - dy * 0.0038));
+    });
+    window.addEventListener('pointerup', (e) => { if (e.pointerId === lookId) { lookDrag = false; lookId = null; } });
+
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+    let joyActive = false, joyId = null, joyX = 0, joyY = 0;
+    function updateJoy(cx, cy) {
+      const r = joyZone.getBoundingClientRect();
+      const maxR = r.width * 0.36;
+      let dx = cx - (r.left + r.width / 2);
+      let dy = cy - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyX = dx / maxR; joyY = dy / maxR;
+    }
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      joyActive = true; joyId = e.pointerId;
+      autoWalk = false; btnWalk.classList.remove('active');
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => { if (joyActive && e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+    const resetJoy = (e) => {
+      if (e.pointerId !== joyId) return;
+      joyActive = false; joyId = null; joyX = 0; joyY = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    };
+    joyZone.addEventListener('pointerup', resetJoy);
+    joyZone.addEventListener('pointercancel', resetJoy);
+
+    // =========================================================================
+    // LOAD V8 PHOTOREAL REAL-DEM DRACO GLB (~9.5 MB) + REAL AUDI Q3 & RS Q3!
+    // =========================================================================
+    const gltfLoader = new GLTFLoader();
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    gltfLoader.setDRACOLoader(dracoLoader);
+
+    const letterFaceMats = [];
+    const rgbLedMats = [];
+    const warmLedMats = [];
+    const roadCars = [];
+    const carHeadMats = [], carTailMats = [], carBeamMats = [];
+
+    function applyLighting() {
+      if (isNight) {
+        if (envs.night) scene.environment = envs.night;
+        if (bgs.night) scene.background = bgs.night;
+        scene.environmentIntensity = 0.22;
+        scene.backgroundIntensity = 0.18;
+        sun.intensity = 0.15;
+        hemi.intensity = 0.16;
+        scene.fog.color.setHex(0x081224);
+        renderer.toneMappingExposure = 0.98;
+        signGlowLight.intensity = 70.0;
+      } else {
+        if (envs.day) scene.environment = envs.day;
+        if (bgs.day) scene.background = bgs.day;
+        scene.environmentIntensity = 1.0;
+        scene.backgroundIntensity = 1.0;
+        sun.intensity = 3.10;
+        hemi.intensity = 0.78;
+        scene.fog.color.setHex(0xc9bda9);
+        renderer.toneMappingExposure = 1.02;
+        signGlowLight.intensity = 0.0;
+      }
+      warmLedMats.forEach(m => { m.emissiveIntensity = isNight ? 5.2 : 0.7; });
+      carHeadMats.forEach(m => { m.emissiveIntensity = isNight ? 4.8 : 0.4; });
+      carTailMats.forEach(m => { m.emissiveIntensity = isNight ? 4.0 : 0.4; });
+      carBeamMats.forEach(m => { m.opacity = isNight ? 0.36 : 0.0; });
+    }
+
+    const anjanLogoTex = new THREE.TextureLoader().load('anjan_logo_white.png?v=s13');
+    anjanLogoTex.colorSpace = THREE.SRGBColorSpace;
+    anjanLogoTex.flipY = false;
+
+    gltfLoader.load(
+      'andijon_sayr.glb?v=s13',
+      (gltf) => {
+        const root = gltf.scene;
+        const foundLetters = [];
+        root.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = !o.name.includes('Hillside') && !o.name.includes('Road') && !o.name.includes('Walkway');
+            o.receiveShadow = true;
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach((m, mi) => {
+              if (!m) return;
+              if (m.name && m.name.includes('ANDIJON_Letter_Face')) {
+                const cloned = m.clone();
+                if (Array.isArray(o.material)) o.material[mi] = cloned;
+                else o.material = cloned;
+                const wp = new THREE.Vector3(); o.getWorldPosition(wp);
+                foundLetters.push({ mat: cloned, x: wp.x });
+              }
+              if (m.name && m.name.includes('LED_Bridge_RGB')) rgbLedMats.push(m);
+              if (m.name && m.name.includes('Anjan_Official_Logo_Mat')) {
+                m.map = anjanLogoTex;
+                m.emissiveMap = anjanLogoTex;
+                m.emissive.setHex(0xffffff);
+                m.emissiveIntensity = 1.55;
+                m.transparent = true;
+                m.alphaTest = 0.12;
+                m.side = THREE.DoubleSide;
+                m.needsUpdate = true;
+                o.castShadow = false;
+              }
+              if (m.name && m.name.includes('LED_Warm_Glow')) warmLedMats.push(m);
+              if (m.map) m.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            });
+          }
+        });
+        foundLetters.sort((a, b) => a.x - b.x);
+        letterFaceMats.push(...foundLetters.map(f => f.mat));
+        scene.add(root);
+        applyLighting();
+
+        ldFill.style.width = '100%';
+        setTimeout(() => loaderEl.classList.add('hidden'), 240);
+
+        // Spawn 4 REAL 3D Audi Q3 & RS Q3 SUVs at TRUE 1:1 Scale!
+        const carLoader = new GLTFLoader();
+        const ldCar = (u) => new Promise((res, rej) => carLoader.load(u, g => res(g.scene), undefined, rej));
+        Promise.all([ldCar('real_audi_q3.glb'), ldCar('real_audi_rsq3.glb')])
+          .then(([q3, rsq3]) => {
+            const specs = [
+              { tpl: q3,   x: -95, z: 47.8, dir:  1, speed: 12.5 },
+              { tpl: rsq3, x:  25, z: 47.8, dir:  1, speed: 14.0 },
+              { tpl: rsq3, x:  85, z: 42.2, dir: -1, speed: 13.0 },
+              { tpl: q3,   x: -35, z: 42.2, dir: -1, speed: 11.5 },
+            ];
+            specs.forEach(s => {
+              const g = new THREE.Group();
+              const cl = s.tpl.clone(true);
+              cl.scale.setScalar(9.6);
+              cl.updateMatrixWorld(true);
+              const bx = new THREE.Box3().setFromObject(cl);
+              cl.position.y -= bx.min.y;
+              cl.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+              g.add(cl);
+
+              const hm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5dc, emissiveIntensity: 0.4 });
+              const tm = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xff2222, emissiveIntensity: 0.4 });
+              const bm = new THREE.MeshBasicMaterial({ color: 0xfff3cc, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+              carHeadMats.push(hm); carTailMats.push(tm); carBeamMats.push(bm);
+              for (const sx of [-0.72, 0.72]) {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.10), hm);
+                hl.position.set(sx, 0.88, 2.35); g.add(hl);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.10), tm);
+                tl.position.set(sx, 0.95, -2.35); g.add(tl);
+              }
+              const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 9.5), bm);
+              beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.15, 7.0);
+              g.add(beam);
+
+              g.position.set(s.x, 0.11, s.z);
+              g.rotation.y = s.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+              scene.add(g);
+              roadCars.push({ mesh: g, x: s.x, z: s.z, dir: s.dir, speed: s.speed });
+            });
+            applyLighting();
+          }).catch(() => {});
+      },
+      (xhr) => {
+        if (xhr.total > 0) {
+          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+          ldFill.style.width = pct + '%';
+          ldText.textContent = `Fotorealistik 3D Sayr yuklanmoqda... ${pct}% (${(xhr.loaded / 1048576).toFixed(1)} MB)`;
+        }
+      },
+      (err) => { ldText.textContent = 'Xatolik: ' + err.message; console.error(err); }
+    );
+
+    const btnWalk = document.getElementById('btn-walk');
+    btnWalk.onclick = () => {
+      autoWalk = !autoWalk;
+      btnWalk.classList.toggle('active', autoWalk);
+    };
+
+    const btnNight = document.getElementById('btn-night');
+    btnNight.onclick = () => {
+      isNight = !isNight;
+      btnNight.classList.toggle('active', isNight);
+      btnNight.textContent = isNight ? '☀️ Oltin Kun' : '🌙 Tun (RGB)';
+      if (isNight) loadHDR('night', 'hdris/aarfontein_dusk_2k.hdr');
+      applyLighting();
+    };
+
+    document.querySelectorAll('[data-spot]').forEach(b => {
+      b.onclick = () => jumpToSpot(b.dataset.spot);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const palette = [0x00e5ff, 0xfbbf24, 0xef4444, 0x2563eb];
+    let altTimer = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.elapsedTime;
+
+      if (letterFaceMats.length) {
+        letterFaceMats.forEach((mat, idx) => {
+          const ph = elapsed * 1.1 - idx * 0.28;
+          const ci = ((Math.floor(ph) % palette.length) + palette.length) % palette.length;
+          const ni = (ci + 1) % palette.length;
+          const col = new THREE.Color(palette[ci]).lerp(new THREE.Color(palette[ni]), ph - Math.floor(ph));
+          mat.emissive.copy(col);
+          mat.emissiveIntensity = isNight ? (1.10 + Math.sin(elapsed * 2.4 + idx * 0.6) * 0.30) : 0.20;
+        });
+      }
+      if (rgbLedMats.length) {
+        const ph = elapsed * 0.9;
+        const ci = Math.floor(ph) % palette.length;
+        const ni = (ci + 1) % palette.length;
+        const col = new THREE.Color(palette[ci]).lerp(new THREE.Color(palette[ni]), ph - Math.floor(ph));
+        rgbLedMats.forEach(m => { m.emissive.copy(col); m.emissiveIntensity = isNight ? 4.8 : 1.1; });
+        signGlowLight.color.copy(col);
+      }
+
+      for (const c of roadCars) {
+        c.x += c.dir * c.speed * dt;
+        if (c.x > 280) c.x = -280;
+        if (c.x < -280) c.x = 280;
+        c.mesh.position.x = c.x;
+      }
+
+      let moving = false;
+      let gy = TERRACE_Y;
+      if (autoWalk) {
+        autoT = (autoT + dt * 0.026) % 1.0;
+        const segs = autoWaypoints.length - 1;
+        const f = autoT * segs;
+        const i0 = Math.floor(f), i1 = Math.min(segs, i0 + 1);
+        const u = f - i0;
+        const su = u * u * (3 - 2 * u);
+        const w0 = autoWaypoints[i0], w1 = autoWaypoints[i1];
+        player.x = w0.x + (w1.x - w0.x) * su;
+        player.z = w0.z + (w1.z - w0.z) * su;
+        gy = getGroundY(player.x, player.z);
+        player.bobPhase += dt * 7.0;
+        const bob = Math.sin(player.bobPhase) * 0.042;
+        camera.position.set(player.x, gy + EYE_H + bob, player.z);
+        camera.lookAt(
+          w0.lookX + (w1.lookX - w0.lookX) * su,
+          w0.lookY + (w1.lookY - w0.lookY) * su,
+          w0.lookZ + (w1.lookZ - w0.lookZ) * su
+        );
+        euler.setFromQuaternion(camera.quaternion, 'YXZ');
+        player.yaw = euler.y; player.pitch = euler.x;
+      } else {
+        const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - joyY;
+        const str = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + joyX;
+        const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 12.0 : 6.2) * dt;
+        const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+        if (Math.abs(fwd) > 0.05 || Math.abs(str) > 0.05) {
+          player.x += (-sinY * fwd + cosY * str) * speed;
+          player.z += (-cosY * fwd - sinY * str) * speed;
+          player.x = Math.max(-120, Math.min(120, player.x));
+          player.z = Math.max(-49, Math.min(58, player.z));
+          moving = true;
+        }
+        gy = getGroundY(player.x, player.z);
+        if (moving) player.bobPhase += dt * 9.5;
+        const bob = moving ? Math.sin(player.bobPhase) * 0.048 : 0.0;
+        camera.position.set(player.x, gy + EYE_H + bob, player.z);
+        euler.set(player.pitch, player.yaw, 0, 'YXZ');
+        camera.quaternion.setFromEuler(euler);
+      }
+
+      altTimer += dt;
+      if (altTimer > 0.25) {
+        altTimer = 0;
+        metaAlt.textContent = `Balandlik: +${gy.toFixed(1)} m`;
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
